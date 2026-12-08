@@ -155,25 +155,25 @@ if page == "🏠  Overview":
                     st.caption(f"`{sw['wg_ip']}` · {sw['location'] or '—'}")
                     st.markdown("🟢 Online" if reachable else "🔴 Offline")
 
-    # WireGuard status
+    # Tailscale status
     st.divider()
-    st.subheader("WireGuard tunnel")
-    wg_out = subprocess.run(["wg", "show"], capture_output=True, text=True).stdout
-    if wg_out:
-        st.code(wg_out, language="text")
+    st.subheader("Tailscale network")
+    ts_out = subprocess.run(["tailscale", "status"], capture_output=True, text=True).stdout
+    if ts_out:
+        st.code(ts_out, language="text")
     else:
-        st.warning("WireGuard not running on this server.")
+        st.warning("Tailscale not running on this server.")
 
 # ══ PAGE: Register Switch ══════════════════════════════════════════════════════
 elif page == "➕  Register Switch":
     st.title("Register Fabric Switch")
-    st.caption("Add an AS4630 or any fabric switch accessible via WireGuard.")
+    st.caption("Add an AS4630 or any fabric switch accessible via Tailscale.")
 
     with st.form("register_switch"):
         c1, c2 = st.columns(2)
-        name     = c1.text_input("Switch name", placeholder="Dublin-Site-1")
+        name     = c1.text_input("Switch name", placeholder="AS4630-Site-1")
         location = c2.text_input("Location", placeholder="Dublin DC, Rack 3")
-        wg_ip    = c1.text_input("WireGuard IP", placeholder="10.10.0.3")
+        wg_ip    = c1.text_input("Tailscale IP", placeholder="100.x.x.x")
         ssh_user = c2.text_input("SSH username", value="admin")
         ssh_pass = c1.text_input("SSH password", type="password")
         submitted = st.form_submit_button("Register", type="primary", use_container_width=True)
