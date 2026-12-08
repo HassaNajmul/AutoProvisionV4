@@ -1,0 +1,78 @@
+---
+# =============================================================
+# 04b - VERIFY (SONiC edition)
+# Runs only against hosts in "discovered_sonic" (skips silently
+# if the group is empty - that's how site.yml holds both NOS
+# paths at once).
+#
+# SONiC has no license concept, so Node Identifier and License
+# Status become N/A. Serial / MAC / model come from the ONIE
+# EEPROM via "show platform syseeprom".
+# =============================================================
+
+- name: Collect device information from SONiC switches
+  hosts: discovered_sonic
+  gather_facts: false
+
+  tasks:
+    - name: Change default password on fresh switches (first login forced change)
+      vars:
+        ansible_password: "{{ sonic_pass_default }}"
+        ansible_become_password: "{{ sonic_pass_default }}"
+      expect:
+        command: "ssh -o StrictHostKeyChecking=no -o PreferredAuthentications=password {{ sonic_user }}@{{ inventory_hostname }}"
+        responses:
+          "Current password:": "{{ sonic_pass_default }}\n"
+          "New password:": "{{ sonic_pass }}\n"
+          "Retype new password:": "{{ sonic_pass }}\n"
+        timeout: 20
+      ignore_errors: true
+      delegate_to: localhost
+
+    - name: Run show commands
+      command: "{{ item }}"
+      loop:
+        - "show version"
+        - "show platform syseeprom"
+      register: show
+      changed_when: false
+
+    - name: Parse fields from output
+      set_fact:
+        node_id: "N/A"
+        license_status: "N/A"
+        sonic_version: >-
+          {{ show.results[0].stdout
+             | regex_search('SONiC Software Version:\s*(\S+)', '\1')
+             | default(['N/A'], true) | first }}
+        part_number: >-
+          {{ show.results[1].stdout
+             | regex_search('Part Number\s+0x\S+\s+\d+\s+(\S+)', '\1')
+             | default(['N/A'], true) | first }}
+        serial_num: >-
+          {{ show.results[1].stdout
+             | regex_search('Serial Number\s+0x\S+\s+\d+\s+(\S+)', '\1')
+             | default(['N/A'], true) | first }}
+        base_mac: >-
+          {{ show.results[1].stdout
+             | regex_search('Base MAC Address\s+0x\S+\s+\d+\s+([0-9A-Fa-f:]{17})', '\1')
+             | default(['N/A'], true) | first }}
+
+    - name: Per-switch summary
+      debug:
+        msg: >-
+          {{ inventory_hostname }} |
+          SONiC {{ sonic_version }} |
+          PN {{ part_number }} |
+          SN {{ serial_num }} |
+          MAC {{ base_mac }}
+
+    - name: Sanity check - critical fields were found
+      assert:
+        that:
+          - serial_num != 'N/A'
+          - base_mac != 'N/A'
+        fail_msg: >-
+          Could not parse syseeprom from {{ inventory_hostname }} -
+          raw output: {{ show.results[1].stdout | default('') | truncate(300) }}
+      ignore_errors: true

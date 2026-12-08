@@ -1,0 +1,68 @@
+---
+# =============================================================
+# 04 - VERIFY (replaces collect_switch_info() + CSV export)
+# For every discovered switch, in parallel:
+#   - run "sh lic"                    -> Node Identifier
+#   - run "sh system-information al"  -> Part No / Serial / MAC
+# Then build the same CSV your license workflow expects.
+#
+# Everything paramiko did by hand (shell state detection,
+# prompt waiting, threading) is handled by the network_cli
+# connection plugin + OcNOS cliconf. ~300 lines -> ~80.
+#
+# Run standalone against already-known IPs:
+#   ansible-playbook playbooks/03_discover.yml playbooks/04_verify.yml
+# =============================================================
+
+- name: Collect device information from OcNOS switches
+  hosts: "{{ target_group | default('discovered_ocnos') }}"
+  gather_facts: false
+
+  tasks:
+    - name: Run show commands
+      ansible.netcommon.cli_command:
+        command: "{{ item }}"
+      loop:
+        - "sh lic"
+        - "sh system-information al"
+      register: show
+      changed_when: false
+
+    - name: Parse fields from output
+      set_fact:
+        node_id: >-
+          {{ show.results[0].stdout
+             | regex_search('Node Identifier\s*:\s*(\S+)', '\1')
+             | default(['N/A'], true) | first }}
+        part_number: >-
+          {{ show.results[1].stdout
+             | regex_search('Part Number\s*:\s*(\S+)', '\1')
+             | default(['N/A'], true) | first }}
+        serial_num: >-
+          {{ show.results[1].stdout
+             | regex_search('Serial Number\s*:\s*(\S+)', '\1')
+             | default(['N/A'], true) | first }}
+        base_mac: >-
+          {{ show.results[1].stdout
+             | regex_search('Base MAC Address\s*:\s*([0-9A-Fa-f:]+)', '\1')
+             | default(['N/A'], true) | first }}
+
+    - name: Per-switch summary
+      debug:
+        msg: >-
+          {{ inventory_hostname }} |
+          Node {{ node_id }} |
+          PN {{ part_number }} |
+          SN {{ serial_num }} |
+          MAC {{ base_mac }}
+
+    - name: Sanity check - critical fields were found
+      assert:
+        that:
+          - node_id != 'N/A'
+          - serial_num != 'N/A'
+        fail_msg: >-
+          Could not parse device info from {{ inventory_hostname }} -
+          check raw output: {{ show.results[0].stdout | default('') | truncate(200) }}
+      # Keep going for other switches even if one fails
+      ignore_errors: true

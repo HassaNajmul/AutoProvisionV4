@@ -1,0 +1,21 @@
+2024 Nov  5 10:03:42.123456 : OcNOS : NSM : CRITI : [NSM_ZTP_PROC_1234] ZTP has started on if:eth0 with client identifier 01:5c:07:58:28:8d:ff
+2024 Nov  5 10:03:43.654321 : OcNOS : NSM : CRITI : [NSM_ZTP_PROC_1234] ZTP configuration started
+OcNOS# show license
+
+License Information
+===================
+Node Identifier:    5C0758288DFF
+Product Name:       UFiSpace-S9502-12SM
+OcNOS version:      7.0.2
+
+License Type:       OCNOS-CSR-32
+License Validity:   Permanent
+License Status:     Valid
+Activation Date:    2024-11-05
+Issue Date:         2024-11-05
+Issued By:          IPI (IP Infusion)
+
+License Features:
+  - BGP
+  - MPLS
+  - Segment Routing

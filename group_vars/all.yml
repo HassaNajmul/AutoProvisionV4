@@ -1,0 +1,105 @@
+# =============================================================
+# Central configuration
+# (was: hardcoded constants scattered across phase1_console.sh
+#  and phase2_verifyV2.py - now ONE place, the Ansible way)
+# =============================================================
+
+# ---- Network scan (was NETWORK / EXCLUDE_IPS in phase2) ----
+scan_network: "192.168.50.0/24"
+exclude_ips:
+  - 192.168.2.1
+  - 192.168.2.161
+  - 192.168.2.167
+  - 192.168.2.168
+  - 192.168.2.249
+  - 192.168.50.1
+
+# How many switches you expect this batch. Discovery rescans
+# until it finds at least this many (or gives up after retries).
+expected_switches: 1
+scan_retries: 10          # rescan attempts
+scan_delay: 30            # seconds between rescans
+
+# ---- Switch credentials (move to Vault later - see README) ----
+switch_user: ocnos
+switch_pass: ocnos
+
+# ---- NOS image catalog (was IMAGES array in phase1) ----
+image_server: "http://192.168.2.168"
+images:
+  DC-Plus-2000: "http://192.168.2.168/provision/OCNOS-DC-PLUS-2000-6.6.1-162-MR/OcNOS-DC-PLUS-XGS-6.6.1-162-PATCH-installer"
+  sp-plus-800: "http://192.168.2.168/provision/OCNOS-SP-PLUS-800-6.6.1-162-MR/OcNOS-SP-PLUS-Q2-6.6.1-162-PATCH-installer"
+  csr-300: "http://192.168.2.168/provision/OCNOS-CSR-300-6.6.1-162-MR/OcNOS-CSR-Q1-6.6.1-162-PATCH-installer"
+  sonic-adv: "{{ image_server }}/provision/SONiC/4.5.0/sonic-broadcom-enterprise-advanced.bin"
+  sonicbase: "{{ image_server }}/provision/SONiC/4.5.0/sonic-broadcom-enterprise-base.bin"
+  sonicbase4.5: "{{ image_server }}/provision/SONiC/4.5.0/sonic-broadcom-enterprise-base.bin"
+  sonic-base: "{{ image_server }}/provision/SONiC/4.5.0/sonic-broadcom-enterprise-base.bin"
+  ocnos_sp_plus_654:   "{{ image_server }}/provision/OCNOS-SP-PLUS-2400-6.5.4-49/OcNOS-SP-PLUS-Q2-6.5.4-49-MR-installer"
+  ocnos_dc_653:        "{{ image_server }}/provision/OCNOS-DC-IPBASE-3200-6.5.3/OcNOS-DC-IPBASE-XGS-6.5.3-96-MR-installer"
+  sonic:               "{{ image_server }}/provision/sonic/sonic-broadcom-enterprise-advanced.bin"
+  ocnos_dc_653_115:    "{{ image_server }}/provision/OcNOS-DC-IPBASE-2000-XGS-6.5.3-115/OcNOS-DC-IPBASE-XGS-6.5.3-115-MR-installer"
+  tk_nos_nov25:        "{{ image_server }}/provision/TK_NOS_November25/nos-x86_64-6_5_0_1_D25.bin"
+
+# Which image playbook 02 installs by default
+# (override at runtime:  -e default_image=sonic )
+default_image: ocnos_sp_plus_654
+
+# ---- Console (was CONSOLE_DEV in phase1) ----
+console_dev: /dev/ttyUSB0
+
+# ---- Output locations ----
+log_dir: "{{ playbook_dir }}/../logs"
+csv_dir: "{{ playbook_dir }}/../logs/phase2"
+
+# ---- ZTP appliance settings (playbook 05) ----
+# The laptop NIC that connects to the ISOLATED provisioning
+# switch/VLAN. Find yours with: ip -br addr
+ztp_interface: enxc8a362cc408d
+ztp_server_ip: 192.168.50.1
+ztp_subnet: 192.168.50.0/24
+ztp_dhcp_range_start: 192.168.50.100
+ztp_dhcp_range_end: 192.168.50.200
+ztp_lease_time: 12h
+# Which image ZTP serves (key from the images catalog above)
+ztp_image: sonic
+
+# ---- Fabric / uplink switch (AS4630) — used by the dashboard ----
+fabric_ip: 192.168.50.2         # AS4630 MGMT IP (looped into port 48)
+uplink_port: 45                 # AS4630 port where the provisioning laptop is plugged in
+fabric_mgmt_port: 48            # AS4630 MGMT port looped back — exclude from switch list
+
+# ---- Provisioning server identity ----
+provision_hostname: provision5  # name shown in dashboard tooltips/labels
+
+# ---- File paths ----
+ztp_web_root: /var/www/html/ztp
+dnsmasq_leases_file: /var/lib/misc/dnsmasq.leases
+phase1_log_dir: logs/phase1
+phase2_log_dir: logs/phase2
+
+# ---- Service ports ----
+ttyd_port: 7681
+ssh_port: 22
+
+# ---- Console / expect script ----
+console_baud_rate: 115200
+console_timeout: 120
+
+# ---- Which NOS this batch runs (drives discovery grouping and verify path) ----
+# Values: sonic | ocnos     (override per run: -e target_nos=ocnos)
+target_nos: sonic
+
+# ---- SONiC credentials ----
+sonic_user: admin
+sonic_pass_default: YourPaSsWoRd   # fresh image default
+sonic_pass: rootsonic               # set on first login by 04b/07 baseline
+
+# ---- Baseline config (playbook 07) ----
+# Hostname = <hostname_prefix>-<last IP octet>  e.g. sw-201 for 192.168.2.201
+hostname_prefix: "sw"
+ntp_servers:
+  - 192.168.2.1
+dns_servers:
+  - 8.8.8.8
+  - 8.8.4.4
+syslog_server: 192.168.2.161

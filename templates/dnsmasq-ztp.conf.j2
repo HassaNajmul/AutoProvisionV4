@@ -1,0 +1,23 @@
+# =============================================================
+# ONIE ZTP - dnsmasq configuration (managed by Ansible, do not
+# hand-edit; change group_vars/all.yml and rerun 05_ztp_setup)
+# =============================================================
+
+# Serve ONLY on the isolated provisioning interface - never the LAN
+interface={{ ztp_interface }}
+except-interface=lo
+
+# DHCP pool for switches (ONIE first, then the installed NOS)
+dhcp-range={{ ztp_dhcp_range_start }},{{ ztp_dhcp_range_end }},{{ ztp_lease_time }}
+
+# Option 114 (default-url): tells ONIE exactly which installer to fetch.
+# MUST be dhcp-option-force, not dhcp-option — ONIE's Phase 1 DISCOVER
+# does not include option 114 in its parameter request list, so dnsmasq
+# will silently omit it unless -force is used.
+dhcp-option-force=114,"http://{{ ztp_server_ip }}/ztp/{{ images[ztp_image] | basename }}"
+
+# Disable DNS — only DHCP needed; avoids port 53 conflict with systemd-resolved
+port=0
+
+# Log every DHCP transaction so you can watch switches arrive
+log-dhcp

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 8px 0; background: transparent; overflow: auto; }
+  [data-port] { cursor: pointer; transition: filter 0.1s; }
+  [data-port]:hover { filter: brightness(1.4); outline: 2px solid #fff; border-radius: 4px; }
+  [data-port]:active { filter: brightness(0.75); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+(function () {
+  var initialized = false;
+
+  function send(type, payload) {
+    window.parent.postMessage(
+      Object.assign({ isStreamlitMessage: true, type: type }, payload || {}),
+      "*"
+    );
+  }
+
+  function setHeight() {
+    send("streamlit:setFrameHeight", { height: document.body.scrollHeight + 8 });
+  }
+
+  window.addEventListener("message", function (evt) {
+    var d = evt.data;
+    if (!d || d.type !== "streamlit:render") return;
+    var args = d.args || {};
+    document.getElementById("root").innerHTML = args.html || "";
+
+    document.querySelectorAll("[data-port]").forEach(function (el) {
+      el.addEventListener("click", function (e) {
+        e.stopPropagation();
+        send("streamlit:setComponentValue", {
+          value: parseInt(el.getAttribute("data-port"), 10),
+          dataType: "json"
+        });
+      });
+    });
+
+    setTimeout(setHeight, 60);
+  });
+
+  send("streamlit:componentReady", { apiVersion: 1 });
+})();
+</script>
+</body>
+</html>

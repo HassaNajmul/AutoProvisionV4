@@ -1,0 +1,158 @@
+---
+# =============================================================
+# 05b - SELECT ZTP IMAGE
+# Paste the full URL of the image already on your Apache server.
+# Images live at: http://<ztp_server_ip>/ztp/   (see group_vars/all.yml)
+#
+# Usage:
+#   ansible-playbook playbooks/05b_select_ztp_image.yml
+# =============================================================
+
+- name: Select ZTP image for next switch install
+  hosts: localhost
+  gather_facts: false
+  become: true
+
+  vars_prompt:
+    - name: image_url
+      prompt: "Paste image URL (e.g. http://{{ ztp_server_ip | default('192.168.50.1') }}/ztp/sonic-broadcom-enterprise-base.bin)"
+      private: false
+
+  tasks:
+    - name: Validate URL is not empty
+      assert:
+        that: image_url | trim | length > 0
+        fail_msg: "Image URL cannot be empty."
+
+    - name: Validate URL starts with http
+      assert:
+        that: image_url | trim | regex_search('^https?://') is not none
+        fail_msg: "URL must start with http:// or https://"
+
+    - name: Derive local filesystem path from image URL (URL-decode spaces etc.)
+      shell: >
+        python3 -c "import urllib.parse,sys;
+        path=urllib.parse.urlparse(sys.argv[1]).path;
+        print('{{ ztp_web_root | dirname }}' + urllib.parse.unquote(path))" '{{ image_url | trim }}'
+      register: _path_result
+      changed_when: false
+
+    - name: Set image_local_path
+      set_fact:
+        image_local_path: "{{ _path_result.stdout }}"
+
+    - name: Check image file exists on Apache
+      stat:
+        path: "{{ image_local_path }}"
+      register: image_stat
+
+    - name: Fail if image not found on Apache
+      assert:
+        that:
+          - image_stat.stat.exists
+          - image_stat.stat.isreg
+        fail_msg: >-
+          {% if not image_stat.stat.exists %}
+          File not found: {{ image_local_path }}.
+          Copy it there first, then re-run.
+          {% else %}
+          Path is a directory, not a file: {{ image_local_path }}.
+          Include the full filename in the URL (e.g. .../OcNOS-SP-PLUS-Q2-7.0.2-9-MR-installer).
+          {% endif %}
+
+    - name: Update ONIE fallback symlinks at web root (IPv6 fallback path)
+      file:
+        src: "{{ image_local_path }}"
+        dest: "{{ ztp_web_root | dirname }}/{{ item }}"
+        state: link
+        force: true
+      loop:
+        - onie-installer
+        - onie-installer.bin
+        - onie-installer-x86_64
+        - onie-installer-x86_64.bin
+        - onie-installer-x86_64-ufispace_s6301_56st-r0
+        - onie-installer-x86_64-ufispace_s6301_56st-r0.bin
+        - onie-installer-x86_64-ufispace_s9510_28dc-r0
+        - onie-installer-x86_64-ufispace_s9510_28dc-r0.bin
+
+    - name: Update dnsmasq option 114 to point to selected image
+      copy:
+        dest: /etc/dnsmasq.d/ztp.conf
+        content: |
+          interface={{ ztp_interface }}
+          dhcp-range={{ ztp_dhcp_range_start }},{{ ztp_dhcp_range_end }},{{ ztp_lease_time }}
+          # Only send option 114 to ONIE clients — prevents installed switches from
+          # re-downloading the image every time they reboot and request a DHCP lease.
+          dhcp-userclass=set:onie,onie_dhcp_user_class
+          dhcp-option-force=tag:onie,114,"{{ image_url | trim }}"
+          log-dhcp
+          port=0
+      notify: restart dnsmasq
+
+    - name: Verify HTTP reachability of ZTP image
+      uri:
+        url: "{{ image_url | trim }}"
+        method: HEAD
+        status_code: 200
+        timeout: 5
+      register: http_check
+      retries: 2
+      delay: 1
+      until: http_check.status is defined and http_check.status == 200
+      ignore_errors: true
+
+    - name: Warn if image not reachable over HTTP
+      debug:
+        msg: >-
+          WARNING: {{ image_url | trim }} returned {{ http_check.status | default('no response') }}.
+          Check apache2: sudo systemctl status apache2
+      when: http_check is failed
+
+    - name: Show final ZTP status
+      debug:
+        msg:
+          - "Image   : {{ image_local_path }}"
+          - "DHCP URL: {{ image_url | trim }}"
+          - "HTTP    : {{ 'OK' if http_check is not failed else 'FAILED - check Apache' }}"
+          - "---"
+          - "NOW power on the switch — ONIE will install it automatically."
+          - "Watch: sudo journalctl -u dnsmasq -f"
+
+  handlers:
+    - name: Ensure ZTP interface has static IP before restarting dnsmasq
+      shell: |
+        if ip link show {{ ztp_interface }} > /dev/null 2>&1; then
+          ip addr show {{ ztp_interface }} | grep -q {{ ztp_server_ip }} || \
+            ip addr add {{ ztp_server_ip }}/24 dev {{ ztp_interface }} 2>/dev/null || true
+        fi
+      ignore_errors: true
+      listen: restart dnsmasq
+
+    - name: Restart dnsmasq service
+      service:
+        name: dnsmasq
+        state: restarted
+      register: dnsmasq_restart
+      ignore_errors: true
+      listen: restart dnsmasq
+
+    - name: Warn if dnsmasq restart failed
+      debug:
+        msg: >-
+          WARNING: dnsmasq failed to restart (interface {{ ztp_interface }} may be unplugged).
+          Plug in the USB ethernet adapter, then run: sudo systemctl restart dnsmasq
+      when: dnsmasq_restart is failed
+      listen: restart dnsmasq
+
+    - name: Verify dnsmasq loaded option 114
+      shell: |
+        journalctl -u dnsmasq -n 20 --no-pager | grep -i "114\|duplicate\|ignoring\|error" || true
+      register: dnsmasq_log
+      ignore_errors: true
+      listen: restart dnsmasq
+
+    - name: Show dnsmasq post-restart log snippet
+      debug:
+        var: dnsmasq_log.stdout_lines
+      listen: restart dnsmasq

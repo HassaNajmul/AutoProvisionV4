@@ -1,0 +1,12 @@
+OcNOS# show version
+
+OcNOS Software
+==============
+OcNOS version      : 7.0.2-9-MR
+Build date         : 2024-10-15
+Build type         : release
+
+System Information
+==================
+Platform           : UFiSpace-S9502-12SM
+Uptime             : 0 days, 0 hours, 5 minutes

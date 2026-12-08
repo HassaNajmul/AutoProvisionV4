@@ -1,0 +1,21 @@
+OcNOS# show system-information all
+
+System Information
+==================
+Product Name        : UFiSpace-S9502-12SM
+Part Number         : S9502-12SM-8H0N
+Serial Number       : WNW1G9VL00068
+Manufacturer        : UfiSpace
+Manufacturing Date  : 2024-10-01
+Base MAC Address    : 5C:07:58:28:8D:FF
+Hardware Revision   : R01
+
+CPU Information
+===============
+CPU Model           : Intel(R) Atom(TM) CPU C3758 @ 2.20GHz
+CPU Cores           : 8
+Memory              : 8192 MB
+
+Storage
+=======
+Disk                : 32 GB SSD

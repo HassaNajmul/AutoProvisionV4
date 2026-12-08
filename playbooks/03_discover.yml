@@ -1,0 +1,70 @@
+---
+# =============================================================
+# 03 - DISCOVER (replaces scan_network() from phase2_verifyV2.py)
+# Scans for switches with SSH open, excludes infrastructure IPs,
+# and RESCANS until at least expected_switches are found - so
+# you can start it while switches are still rebooting.
+#
+# Auto-detects NOS type per switch (OcNOS vs SONiC) by probing
+# SSH — no need to pass target_nos or maintain exclude lists.
+#
+#   ansible-playbook playbooks/03_discover.yml playbooks/04_verify.yml \
+#       -e expected_switches=3
+# =============================================================
+
+- name: Discover freshly provisioned switches
+  hosts: localhost
+  gather_facts: false
+
+  tasks:
+    - name: Scan {{ scan_network }} until {{ expected_switches }} switch(es) respond
+      command: >-
+        nmap -p 22 --open -T4 --min-rate 100 -oG - {{ scan_network }}
+      register: scan
+      changed_when: false
+      retries: "{{ scan_retries }}"
+      delay: "{{ scan_delay }}"
+      until: >-
+        (scan.stdout_lines
+          | select('search', '22/open')
+          | map('regex_search', '\\d+\\.\\d+\\.\\d+\\.\\d+')
+          | reject('in', exclude_ips)
+          | list | length) >= (expected_switches | int)
+
+    - name: Extract switch IPs
+      set_fact:
+        switch_ips: >-
+          {{ scan.stdout_lines
+             | select('search', '22/open')
+             | map('regex_search', '\d+\.\d+\.\d+\.\d+')
+             | reject('in', exclude_ips)
+             | list | sort }}
+
+    - name: "Found {{ switch_ips | length }} switch(es)"
+      debug:
+        var: switch_ips
+
+    - name: Probe each switch to detect NOS type (OcNOS vs SONiC)
+      command: >-
+        sshpass -p {{ switch_pass }}
+        ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5
+        -o PreferredAuthentications=password
+        {{ switch_user }}@{{ item }} "show version"
+      register: nos_probe
+      loop: "{{ switch_ips }}"
+      changed_when: false
+      ignore_errors: true
+
+    - name: Classify switches into discovered_ocnos / discovered_sonic
+      add_host:
+        name: "{{ item.item }}"
+        groups:
+          - discovered
+          - "{{ 'discovered_ocnos' if 'OcNOS' in (item.stdout | default('')) else 'discovered_sonic' }}"
+      loop: "{{ nos_probe.results }}"
+      changed_when: false
+
+    - name: NOS classification summary
+      debug:
+        msg: "{{ item.item }} → {{ 'OcNOS' if 'OcNOS' in (item.stdout | default('')) else 'SONiC' }}"
+      loop: "{{ nos_probe.results }}"

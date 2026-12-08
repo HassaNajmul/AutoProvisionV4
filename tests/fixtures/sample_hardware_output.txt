@@ -1,0 +1,16 @@
+OcNOS# show hardware-information all
+
+Hardware Information
+===================
+Chassis Type        : UFiSpace-S9502-12SM
+Number of Ports     : 12 x 400G QSFP-DD + 8 x 100G SFP28
+Power Supply        : 2 x 1600W AC (Redundant)
+Fan Modules         : 4 x Hot-swap fans
+Temperature         : CPU 45C, Board 38C, Inlet 28C
+
+Port Details
+============
+Port 1  : 400GE QSFP-DD  status: up
+Port 2  : 400GE QSFP-DD  status: up
+Port 3  : 400GE QSFP-DD  status: down
+Port 4  : 400GE QSFP-DD  status: down

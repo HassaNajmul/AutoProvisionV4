@@ -1,0 +1,13 @@
+# =============================================================
+# Connection settings for SONiC switches
+# SONiC is Debian Linux underneath, so NO network_cli needed -
+# plain SSH + Python, exactly like managing a Linux server.
+# Compare with discovered_ocnos.yml to see the two styles.
+# =============================================================
+
+ansible_connection: ssh
+ansible_user: "{{ sonic_user }}"
+ansible_password: "{{ sonic_pass }}"
+ansible_become: true
+ansible_become_password: "{{ sonic_pass }}"
+ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o PreferredAuthentications=password"

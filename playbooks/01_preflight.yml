@@ -1,0 +1,66 @@
+---
+# =============================================================
+# 01 - PREFLIGHT
+# Catches the classic "wasted an hour" failures BEFORE touching
+# any switch: dead image URL, missing tools, unplugged console.
+#
+#   ansible-playbook playbooks/01_preflight.yml
+# =============================================================
+
+- name: Preflight checks on the control node
+  hosts: localhost
+  gather_facts: false
+
+  tasks:
+    - name: Required tools are installed
+      command: "which {{ item }}"
+      loop: [expect, picocom, nmap]
+      changed_when: false
+      register: tools
+      failed_when: tools.rc != 0
+
+    - name: Image is reachable on local ZTP server (ZTP mode)
+      uri:
+        url: "http://{{ ztp_server_ip }}/ztp/onie-installer"
+        method: HEAD
+        status_code: 200
+        timeout: 10
+      register: ztp_image_check
+      failed_when: false
+      when: target_nos == 'sonic'
+
+    - name: Image is reachable on provision1 (console mode)
+      uri:
+        url: "{{ images[default_image] }}"
+        method: HEAD
+        status_code: 200
+        timeout: 10
+      when: target_nos != 'sonic'
+
+    - name: Console cable is present ({{ console_dev }})
+      stat:
+        path: "{{ console_dev }}"
+      register: console
+      failed_when: false
+
+    - name: Preflight summary
+      debug:
+        msg: >-
+          Tools: OK.
+          ZTP image ({{ ztp_server_ip }}):
+          {{ 'OK' if (ztp_image_check.status | default(-1)) == 200
+             else 'NOT READY — run 05_ztp_setup.yml before ZTP installs (OK to ignore for console installs)' }}.
+          Console {{ console_dev }}:
+          {{ 'PRESENT' if console.stat.exists
+             else 'NOT FOUND (fine if using ZTP, plug USB cable for console install)' }}.
+      when: target_nos == 'sonic'
+
+    - name: Preflight summary
+      debug:
+        msg: >-
+          Tools: OK.
+          Image {{ default_image }}: OK.
+          Console {{ console_dev }}:
+          {{ 'PRESENT' if console.stat.exists
+             else 'NOT FOUND (plug USB cable for console install)' }}.
+      when: target_nos != 'sonic'

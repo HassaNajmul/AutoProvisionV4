@@ -1,0 +1,19 @@
+---
+# =============================================================
+# SITE - full provisioning pipeline in one command
+#
+#   ansible-playbook site.yml -e expected_switches=11
+#
+# Flow: preflight -> discover (waits for switches to boot into
+# the installed NOS) -> verify + CSV. Console installs (02) run separately
+# per switch because they need a human moving the cable - or
+# disappear entirely once ONIE ZTP is set up (see README).
+# =============================================================
+
+# ZTP setup runs separately once: playbooks/05_ztp_setup.yml
+- import_playbook: playbooks/01_preflight.yml
+- import_playbook: playbooks/03_discover.yml
+- import_playbook: playbooks/04_verify.yml         # runs if OcNOS batch
+- import_playbook: playbooks/04_verify_sonic.yml   # runs if SONiC batch
+- import_playbook: playbooks/06_export_csv.yml
+- import_playbook: playbooks/07_baseline.yml

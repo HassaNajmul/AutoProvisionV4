@@ -1,0 +1,29 @@
+---
+# =============================================================
+# 06 - EXPORT CSV
+# One responsibility: gather the facts that verify playbooks
+# (04 / 04b) stored per host, and render the CSV. Works for
+# OcNOS, SONiC, or a mixed batch - the template just reads
+# whatever each host reported.
+# =============================================================
+
+- name: Export results to CSV
+  hosts: localhost
+  gather_facts: true
+  gather_subset: [min]
+
+  tasks:
+    - name: Ensure output directory exists
+      file:
+        path: "{{ csv_dir }}"
+        state: directory
+
+    - name: Write device_info CSV
+      template:
+        src: "{{ playbook_dir }}/../templates/device_info.csv.j2"
+        dest: "{{ csv_dir }}/device_info_{{ ansible_date_time.date }}_{{ ansible_date_time.time | replace(':','') }}.csv"
+      register: csv_out
+
+    - name: Done
+      debug:
+        msg: "CSV written: {{ csv_out.dest }}"

@@ -1,0 +1,7 @@
+IP Address,Node Identifier,Part Number,Serial Number,Base MAC Address,License Status
+{% for host in groups['discovered'] | default([]) | sort %}
+{% set hv = hostvars[host] %}
+{% if hv.node_id is defined %}
+{{ host }},{{ hv.node_id }},{{ hv.part_number }},{{ hv.serial_num }},{{ hv.base_mac }},{{ hv.license_status | default("PENDING") }}
+{% endif %}
+{% endfor %}

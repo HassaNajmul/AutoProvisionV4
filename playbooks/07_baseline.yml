@@ -1,0 +1,73 @@
+---
+# =============================================================
+# 07 - BASELINE CONFIG
+# Push hostname, NTP, DNS, and syslog to every discovered switch.
+# Hostname is derived from the IP's last octet by default:
+#   192.168.2.201  ->  sw-201
+#
+# Run after discovery:
+#   ansible-playbook playbooks/03_discover.yml playbooks/07_baseline.yml
+#
+# Override the prefix at runtime:
+#   ansible-playbook playbooks/07_baseline.yml -e hostname_prefix=edge
+# =============================================================
+
+- name: Push baseline config to OcNOS switches
+  hosts: discovered_ocnos
+  gather_facts: false
+
+  tasks:
+    - name: Derive hostname from IP last octet
+      set_fact:
+        switch_hostname: "{{ hostname_prefix }}-{{ inventory_hostname.split('.')[-1] }}"
+
+    - name: Push baseline config block
+      ansible.netcommon.cli_config:
+        config: "{{ lookup('template', playbook_dir + '/../templates/baseline_ocnos.j2') }}"
+
+    - name: Save running config
+      ansible.netcommon.cli_command:
+        command: write memory
+      changed_when: true
+
+    - name: Baseline applied
+      debug:
+        msg: "{{ inventory_hostname }} -> hostname {{ switch_hostname }}"
+
+
+- name: Push baseline config to SONiC switches
+  hosts: discovered_sonic
+  gather_facts: false
+
+  tasks:
+    - name: Derive hostname from IP last octet
+      set_fact:
+        switch_hostname: "{{ hostname_prefix }}-{{ inventory_hostname.split('.')[-1] }}"
+
+    - name: Set hostname
+      command: "config hostname {{ switch_hostname }}"
+      become: true
+      changed_when: true
+
+    - name: Add NTP servers
+      command: "config ntp add {{ item }}"
+      loop: "{{ ntp_servers }}"
+      become: true
+      # SONiC returns non-zero if the server is already configured; that is fine
+      failed_when: false
+      changed_when: true
+
+    - name: Add syslog server
+      command: "config syslog add {{ syslog_server }}"
+      become: true
+      failed_when: false
+      changed_when: true
+
+    - name: Save config
+      command: "config save -y"
+      become: true
+      changed_when: true
+
+    - name: Baseline applied
+      debug:
+        msg: "{{ inventory_hostname }} -> hostname {{ switch_hostname }}"

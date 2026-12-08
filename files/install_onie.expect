@@ -1,0 +1,118 @@
+#!/usr/bin/expect -f
+
+set console_dev  [lindex $argv 0]
+set image_url    [lindex $argv 1]
+set hostname     [lindex $argv 2]
+
+if { $hostname eq "" } { set hostname $console_dev }
+
+# baud_rate and timeout are passed from the playbook (group_vars/all.yml → console_baud_rate / console_timeout)
+# argv 3 and 4 are optional — fall back to safe defaults if the playbook doesn't pass them
+set baud_rate    [expr { [llength $argv] > 3 ? int([lindex $argv 3]) : 115200 }]
+set timeout      [expr { [llength $argv] > 4 ? int([lindex $argv 4]) : 120 }]
+
+set log_dir "./logs/phase1"
+file mkdir $log_dir
+log_file -noappend "$log_dir/$hostname.log"
+
+proc log_msg {hostname msg} {
+    set ts [clock format [clock seconds] -format "%H:%M:%S"]
+    puts "\[$ts\] \[$hostname\] $msg"
+}
+
+log_msg $hostname "Starting install on $console_dev"
+log_msg $hostname "Image: $image_url"
+
+spawn picocom -b $baud_rate $console_dev
+
+expect {
+    "Terminal ready" { log_msg $hostname "Port opened successfully" }
+    "FATAL" { log_msg $hostname "ERROR: Cannot open port — is it busy?"; exit 1 }
+    timeout { log_msg $hostname "ERROR: picocom timeout"; exit 1 }
+}
+
+sleep 2
+send "\r"
+sleep 1
+send "\r"
+sleep 1
+send "\r"
+sleep 1
+
+log_msg $hostname "Waiting for ONIE or GRUB..."
+
+expect {
+    -re {GNU GRUB|Welcome to GRUB} {
+        log_msg $hostname "GRUB menu detected"
+        sleep 1
+        send "\[B"
+        sleep 0.3
+        send "\[B"
+        sleep 0.3
+        send "\[B"
+        sleep 0.3
+        send "\[B"
+        sleep 0.3
+        send "\[B"
+        sleep 0.3
+        expect {
+            "ONIE: Install OS" {
+                log_msg $hostname "ONIE: Install OS selected"
+                send "\r"
+            }
+            timeout {
+                send "\r"
+            }
+        }
+        exp_continue
+    }
+    "ONIE: Install OS" {
+        log_msg $hostname "ONIE booting..."
+        exp_continue
+    }
+    "ZTP" {
+        log_msg $hostname "Stopping discovery..."
+        send "onie-stop\r"
+        exp_continue
+    }
+    "login:" {
+        log_msg $hostname "WARNING: NOS already installed"
+        exit 2
+    }
+    -re {ONIE|onie} {
+        log_msg $hostname "ONIE shell ready"
+    }
+    timeout {
+        log_msg $hostname "ERROR: Timed out — check console cable"
+        exit 1
+    }
+}
+
+log_msg $hostname "Sending onie-nos-install command..."
+sleep 1
+send "onie-nos-install $image_url\r"
+
+log_msg $hostname "Waiting for download to start..."
+
+expect {
+    -re {installer\s+[0-9]+%} {
+        log_msg $hostname "SUCCESS: Download started — unplug cable and move to next switch!"
+        exit 0
+    }
+    "Attempting http" {
+        log_msg $hostname "Connecting to server..."
+        exp_continue
+    }
+    "Connecting to" {
+        log_msg $hostname "Downloading..."
+        exp_continue
+    }
+    "Failure" {
+        log_msg $hostname "FAILED — Unable to install"
+        exit 1
+    }
+    timeout {
+        log_msg $hostname "ERROR: Timed out"
+        exit 1
+    }
+}

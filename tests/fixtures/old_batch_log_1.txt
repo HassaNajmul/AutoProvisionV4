@@ -1,0 +1,93 @@
+================================================================================
+AUTOPROVISION V3 — PROVISIONING LOG
+================================================================================
+Generated : 2024-11-01 09:00:00
+
+ORDER DETAILS
+--------------------------------------------------------------------------------
+Customer         : Digi Romania
+Customer PO      : 3488
+SO               : 069261
+Part Number      : S9502-12SM-8H0N
+License A/C      : LIC-001
+Qty              : 10
+Provision Date   : 2024-11-01
+Activate Code    : ACT-001
+License Details  : OCNOS-CSR-32 Permanent
+
+================================================================================
+NODE ID LIST
+================================================================================
+Node ID                 Serial Number
+--------------------------------------------------------------------------------
+AA0011223344            WNW1BATCH1SN001
+BB0011223344            WNW1BATCH1SN002
+CC0011223344            WNW1BATCH1SN003
+
+================================================================================
+DEVICE OUTCOMES
+================================================================================
+
+--------------------------------------------------------------------------------
+Device-1
+--------------------------------------------------------------------------------
+
+--- License ---
+Node Identifier:    AA0011223344
+License Type:       OCNOS-CSR-32
+License Validity:   Permanent
+
+--- Version ---
+OcNOS version      : 7.0.2
+Uptime             : 1 days, 2 hours, 15 minutes
+
+--- Hardware ---
+Chassis Type        : UFiSpace-S9502-12SM
+
+--- System info ---
+Serial Number       : WNW1BATCH1SN001
+Product Name        : UFiSpace-S9502-12SM
+
+--------------------------------------------------------------------------------
+Device-2
+--------------------------------------------------------------------------------
+
+--- License ---
+Node Identifier:    BB0011223344
+License Type:       OCNOS-CSR-32
+License Validity:   Permanent
+
+--- Version ---
+OcNOS version      : 7.0.2
+Uptime             : 1 days, 2 hours, 20 minutes
+
+--- Hardware ---
+Chassis Type        : UFiSpace-S9502-12SM
+
+--- System info ---
+Serial Number       : WNW1BATCH1SN002
+Product Name        : UFiSpace-S9502-12SM
+
+--------------------------------------------------------------------------------
+Device-3
+--------------------------------------------------------------------------------
+
+--- License ---
+Node Identifier:    CC0011223344
+License Type:       OCNOS-CSR-32
+License Validity:   Trial
+
+--- Version ---
+OcNOS version      : 7.0.2
+Uptime             : 1 days, 1 hours, 5 minutes
+
+--- Hardware ---
+Chassis Type        : UFiSpace-S9502-12SM
+
+--- System info ---
+Serial Number       : WNW1BATCH1SN003
+Product Name        : UFiSpace-S9502-12SM
+
+================================================================================
+END OF LOG
+================================================================================

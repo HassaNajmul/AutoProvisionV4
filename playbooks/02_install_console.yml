@@ -1,0 +1,79 @@
+---
+# =============================================================
+# 02 - CONSOLE INSTALL (Phase 1 conversion)
+# Paste the full installer URL. Runs the expect script over
+# the console cable.
+#
+# Usage:
+#   ansible-playbook playbooks/02_install_console.yml
+#   ansible-playbook playbooks/02_install_console.yml -e switch_name=switch-02
+#
+# Exit meaning:
+#   rc 0 = download started, move the cable
+#   rc 2 = NOS already installed (warning)
+#   else = failed, check logs/phase1/<name>.log
+# =============================================================
+
+- name: Install NOS over console cable
+  hosts: localhost
+  gather_facts: false
+
+  vars:
+    switch_name: "switch-01"
+
+  vars_prompt:
+    - name: image_url
+      prompt: "Paste installer URL (e.g. http://{{ ztp_server_ip }}/ztp/sonic-broadcom-enterprise-base.bin)"
+      private: false
+
+  tasks:
+    - name: Validate URL is not empty
+      assert:
+        that: image_url | trim | length > 0
+        fail_msg: "Installer URL cannot be empty."
+
+    - name: Validate URL starts with http
+      assert:
+        that: image_url | trim | regex_search('^https?://') is not none
+        fail_msg: "URL must start with http:// or https://"
+
+    - name: Check installer URL is reachable
+      uri:
+        url: "{{ image_url | trim }}"
+        method: HEAD
+        status_code: 200
+        timeout: 10
+
+    - name: Show plan
+      debug:
+        msg: >-
+          Installing {{ image_url | trim | basename }} on '{{ switch_name }}'
+          via {{ console_dev }}
+
+    - name: Free the console port
+      command: "fuser -k {{ console_dev }}"
+      failed_when: false
+      changed_when: false
+
+    - name: Run ONIE install (expect script)
+      command:
+        argv:
+          - expect
+          - "{{ playbook_dir }}/../files/install_onie.expect"
+          - "{{ console_dev }}"
+          - "{{ image_url | trim }}"
+          - "{{ switch_name }}"
+          - "{{ console_baud_rate | default(115200) }}"
+          - "{{ console_timeout | default(120) }}"
+      args:
+        chdir: "{{ playbook_dir }}/.."
+      register: install
+      failed_when: install.rc not in [0, 2]
+      changed_when: install.rc == 0
+
+    - name: Result
+      debug:
+        msg: >-
+          {{ 'SUCCESS - download started, unplug cable and move to next switch!'
+             if install.rc == 0 else
+             'WARNING - NOS already installed on this switch' }}

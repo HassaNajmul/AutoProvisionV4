@@ -1,0 +1,15 @@
+# =============================================================
+# Connection settings for OcNOS switches
+# Applied automatically to every host in the "discovered"
+# in-memory group (and reusable for [switches] - see inventory).
+#
+# This is the network_cli + network_os pattern from the Ansible
+# Network Getting Started guide, using IP Infusion's official
+# cliconf plugin from the ipinfusion.ocnos collection.
+# =============================================================
+
+ansible_connection: ansible.netcommon.network_cli
+ansible_network_os: ipinfusion.ocnos.ocnos
+ansible_user: "{{ switch_user }}"
+ansible_password: "{{ switch_pass }}"
+ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"

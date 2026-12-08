@@ -1,0 +1,111 @@
+---
+# =============================================================
+# 05 - ZTP SETUP: turn this laptop into a self-contained ONIE
+# provisioning appliance (DHCP + HTTP). NO router needed.
+#
+# After this runs: rack switch -> connect mgmt port to the
+# provisioning network -> power on -> ONIE installs the NOS
+# by itself. No console cable.
+#
+#   ansible-playbook playbooks/05_ztp_setup.yml
+#   # different image:
+#   ansible-playbook playbooks/05_ztp_setup.yml -e ztp_image=sonic
+#
+# !! SAFETY: ztp_interface must connect ONLY to the isolated
+# !! provisioning switch/VLAN - NEVER to the office LAN.
+# !! A second DHCP server on a production LAN causes outages.
+# =============================================================
+
+- name: Configure laptop as ONIE ZTP server
+  hosts: localhost
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: "SAFETY GATE - confirm {{ ztp_interface }} exists and holds {{ ztp_server_ip }}"
+      command: "ip -4 addr show {{ ztp_interface }}"
+      register: nic
+      changed_when: false
+      failed_when: ztp_server_ip not in nic.stdout
+      # If this fails, set the static IP first, e.g.:
+      #   sudo nmcli con mod "<connection>" ipv4.method manual \
+      #        ipv4.addresses {{ ztp_server_ip }}/24 && sudo nmcli con up "<connection>"
+
+    - name: Install dnsmasq and apache2
+      apt:
+        name: [dnsmasq, apache2]
+        state: present
+        update_cache: true
+
+    - name: Create ZTP web directory
+      file:
+        path: {{ ztp_web_root }}
+        state: directory
+        mode: "0755"
+
+    - name: Download the NOS installer from provision1 into the ZTP directory
+      get_url:
+        url: "{{ images[ztp_image] }}"
+        dest: "{{ ztp_web_root }}/{{ images[ztp_image] | basename }}"
+        mode: "0644"
+      register: image_file
+      # If provision1 is unreachable from this machine, copy the file
+      # manually to {{ ztp_web_root }}/ and rerun - get_url will just
+      # verify it exists.
+
+    - name: Also expose it under ONIE default filenames at web root (IPv6 fallback)
+      file:
+        src: "{{ image_file.dest }}"
+        dest: "{{ ztp_web_root | dirname }}/{{ item }}"
+        state: link
+        force: true
+      loop:
+        - onie-installer
+        - onie-installer-x86_64
+        - onie-installer-x86_64-ufispace_s6301_56st-r0
+
+    - name: Deploy dnsmasq ZTP configuration
+      template:
+        src: "{{ playbook_dir }}/../templates/dnsmasq-ztp.conf.j2"
+        dest: /etc/dnsmasq.d/ztp.conf
+        mode: "0644"
+      notify: restart dnsmasq
+
+    - name: Enable and start services
+      service:
+        name: "{{ item }}"
+        state: started
+        enabled: true
+      loop: [apache2, dnsmasq]
+
+    - name: Verify the installer is downloadable the way ONIE will fetch it
+      uri:
+        url: "http://{{ ztp_server_ip }}/ztp/{{ images[ztp_image] | basename }}"
+        method: HEAD
+        status_code: 200
+      become: false
+
+    - name: ZTP server ready
+      debug:
+        msg: >-
+          READY. Connect switch mgmt ports to the provisioning network and
+          power on. ONIE will DHCP from {{ ztp_dhcp_range_start }}-{{ ztp_dhcp_range_end }},
+          fetch {{ images[ztp_image] | basename }} via option 114, and install.
+          Watch progress:  sudo tail -f /var/log/syslog | grep -E 'dnsmasq|apache'
+          Leases file   :  /var/lib/misc/dnsmasq.leases
+          Then run      :  ansible-playbook site.yml -e expected_switches=N -e scan_network={{ ztp_subnet }}
+
+  handlers:
+    - name: Ensure ZTP interface is up before restarting dnsmasq
+      shell: |
+        ip link set {{ ztp_interface }} up 2>/dev/null || true
+        ip addr show {{ ztp_interface }} | grep -q {{ ztp_server_ip }} || \
+          ip addr add {{ ztp_server_ip }}/24 dev {{ ztp_interface }} 2>/dev/null || true
+      ignore_errors: true
+      listen: restart dnsmasq
+
+    - name: Restart dnsmasq service
+      service:
+        name: dnsmasq
+        state: restarted
+      listen: restart dnsmasq

@@ -1,0 +1,3 @@
+timestamp,ip,nos_version,platform,hwsku,serial,part_number,base_mac,uptime,customer,customer_po,so,order_part_number,license_ac,qty,license_order_details,provision_date
+2026-10-29T12:52:10,192.168.50.195,SONiC-OS-4.5.0-Enterprise_Advanced,x86_64-ufispace_s6301_56st-r0,UFISPACE-S6301-56ST,WV41E6V700004,,,"21:37:25 up  4:03,  0 users,  load average: 2.94, 2.94, 2.67",,,,,,0,,2026-10-29
+2026-11-03T10:32:55,192.168.50.120,,,,,,,Try `cmlsh --help' for more information.,,,,,,0,,2026-10-29
